@@ -9,14 +9,20 @@ floored at 1/B. Holm-Bonferroni correction within each family of claims:
 Effect size: the difference of the metric (and relative difference in %), with its 95% bootstrap interval.
 
 Usage: python holm.py   → results/holm.{json,md}
+       python holm.py --mae-median-large   → results/holm_mae_median.{json,md}: on the large datasets
+       (Yelp, MovieLens-1M, Amazon-Books) the MAE tests use the median read-out (LLM alone) and the MAE fusion of
+       hybrid_mae.py (HyCPR-LLM, probs/hybrid_mae); RMSE and AUC tests unchanged.
 """
+import sys
 import json
 
 import numpy as np
 from sklearn.metrics import roc_auc_score
 
 from bootstrap import BASELINES, collect, mae_rmse
-from table4 import COLS, llm_tag
+from table4 import COLS, LARGE_COLS, llm_tag, median
+
+MAE_MEDIAN = "--mae-median-large" in sys.argv
 
 LLMS = ["mistral", "eurollm", "llama", "deepseek"]
 
@@ -55,20 +61,29 @@ def main():
         t = c["truth"]
         base = {b: c["models"][b] for b in BASELINES if b in c["models"]}
         for m in LLMS:
-            hy = np.array(json.load(open(f"probs/hybrid/{m}_hycpr_{col}.json"))["expected"], float)
+            hy_r = np.array(json.load(open(f"probs/hybrid/{m}_hycpr_{col}.json"))["expected"], float)
             for metric, k in (("mae", 0), ("rmse", 1)):
+                hy, med = hy_r, MAE_MEDIAN and metric == "mae" and col in LARGE_COLS
+                if med:
+                    hy = np.array(json.load(open(f"probs/hybrid_mae/{m}_hycpr_{col}.json"))["expected"], float)
                 best = min(base, key=lambda b: mae_rmse(base[b] - t)[k])
                 fam["F1"].append({"llm": m, "col": col, "metric": metric, "vs": best, **test(hy, base[best], t, metric)})
                 if llm_tag(m, col) in c["models"]:
+                    alone = c["models"][llm_tag(m, col)]
+                    if med:
+                        alone = median(json.load(open(f"probs/{m}_{col}.json"))["probs"])
                     fam["F2"].append({"llm": m, "col": col, "metric": metric, "vs": "LLM alone",
-                                      **test(hy, c["models"][llm_tag(m, col)], t, metric)})
+                                      **test(hy, alone, t, metric)})
     for name in ("MovieLens", "AmazonBooks"):
         b = json.load(open(f"results/large_baselines_{name}.json"))
         t = np.array(b["truth"], float)
         P = {k: np.array(v, float) for k, v in b["models"].items() if k != "GAR"}
         for m in LLMS:
-            hy = np.array(json.load(open(f"probs/hybrid/{m}_hycpr_{name}-H.json"))["expected"], float)
+            hy_r = np.array(json.load(open(f"probs/hybrid/{m}_hycpr_{name}-H.json"))["expected"], float)
             for metric in ("rmse", "mae", "auc"):
+                hy = hy_r
+                if MAE_MEDIAN and metric == "mae":
+                    hy = np.array(json.load(open(f"probs/hybrid_mae/{m}_hycpr_{name}-H.json"))["expected"], float)
                 if metric == "auc":
                     best = max(P, key=lambda k: roc_auc_score(t >= 3, P[k]))
                 else:
@@ -88,8 +103,9 @@ def main():
         md += [f"| {x['llm']} | {x['col']} | {x['metric']} | {x['vs']} | {x['diff']:+.4f} [{x['ci'][0]:+.3f}, {x['ci'][1]:+.3f}] | "
                f"{x['rel']:+.1f} | {x['p']:.4f} | {x['p_holm']:.4f} |" for x in tests]
         md.append("")
-    json.dump(fam, open("results/holm.json", "w"), indent=1)
-    open("results/holm.md", "w").write("\n".join(md))
+    out = "results/holm_mae_median" if MAE_MEDIAN else "results/holm"
+    json.dump(fam, open(out + ".json", "w"), indent=1)
+    open(out + ".md", "w").write("\n".join(md))
     print("\n".join(l for l in md if l.startswith("#") or l.startswith("- lost")))
 
 

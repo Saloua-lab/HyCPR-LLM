@@ -1,0 +1,71 @@
+{
+ "MovieLens": {
+  "best": "LLM_llama",
+  "mae": {
+   "GAR": 0.9034763227236977,
+   "IAR": 0.7614239286083255,
+   "UAR": 0.8599211625186107,
+   "UAR-hist": 0.7924892857142857,
+   "BiasedMF-50k": 0.8410941517353058,
+   "BiasedMF": 0.7116045818924904,
+   "MLP": 0.742646417438984,
+   "NFM": 0.7192698245048523,
+   "DeepFM": 0.7246642612814903,
+   "AutoInt": 0.7256446109414101,
+   "LLM_mistral": 0.6605,
+   "HY_mistral": 0.6605,
+   "LLM_eurollm": 0.656,
+   "HY_eurollm": 0.656,
+   "LLM_llama": 0.649,
+   "HY_llama": 0.649,
+   "LLM_deepseek": 0.6595,
+   "HY_deepseek": 0.6595,
+   "LLaRA": 0.669,
+   "A-LLMRec": 0.683,
+   "EXP3RT": 0.813
+  },
+  "same_as_best": [
+   "LLM_mistral",
+   "HY_mistral",
+   "LLM_eurollm",
+   "HY_eurollm",
+   "HY_llama",
+   "LLM_deepseek",
+   "HY_deepseek"
+  ]
+ },
+ "AmazonBooks": {
+  "best": "LLM_mistral",
+  "mae": {
+   "GAR": 0.7289712516823201,
+   "IAR": 0.6828228091437119,
+   "UAR": 0.5793768289197577,
+   "UAR-hist": 0.5516027509090098,
+   "BiasedMF-50k": 0.7243387575149536,
+   "BiasedMF": 0.6686286574602127,
+   "MLP": 0.5505417339801788,
+   "NFM": 0.6199047311544418,
+   "DeepFM": 0.5726043223142624,
+   "AutoInt": 0.5860553677082062,
+   "LLM_mistral": 0.4185,
+   "HY_mistral": 0.4185,
+   "LLM_eurollm": 0.433,
+   "HY_eurollm": 0.433,
+   "LLM_llama": 0.427,
+   "HY_llama": 0.427,
+   "LLM_deepseek": 0.4265,
+   "HY_deepseek": 0.4265,
+   "LLaRA": 0.4255,
+   "A-LLMRec": 0.433,
+   "EXP3RT": 0.4905
+  },
+  "same_as_best": [
+   "HY_mistral",
+   "LLM_llama",
+   "HY_llama",
+   "LLM_deepseek",
+   "HY_deepseek",
+   "LLaRA"
+  ]
+ }
+}

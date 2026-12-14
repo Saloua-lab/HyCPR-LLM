@@ -14,6 +14,7 @@ Usage: python table4.py > results/table4_body.tex
 """
 import json
 import os
+import sys
 
 import numpy as np
 
@@ -28,6 +29,16 @@ GROUPS = [("Heuristic", ["GAR", "IAR", "UAR"]), ("Traditional", ["ItemKNN", "Use
 # CPR-LLM cells whose adapters are lost (DeepSeek Yelp: values of the manuscript, from the original evaluation)
 STATIC = {("deepseek", "YELP-WH"): (0.875, 1.089), ("deepseek", "YELP-H"): (0.799, 1.018)}
 B, SEED = 10000, 0
+# --mae-median-large (2026-12-13): on the large datasets (Yelp), MAE is computed on the median of the LLM's rating
+# distribution and, for HyCPR-LLM, on the MAE fusion of hybrid_mae.py (probs/hybrid_mae); RMSE is unchanged.
+MAE_MEDIAN = "--mae-median-large" in sys.argv
+LARGE_COLS = ("YELP-WH", "YELP-H")
+
+
+def median(probs):
+    p = np.asarray(probs, float)
+    p = p / p.sum(1, keepdims=True)
+    return np.arange(1, 6)[(np.cumsum(p, 1) >= 0.5).argmax(1)].astype(float)
 
 
 def llm_tag(llm, col):
@@ -51,11 +62,24 @@ def main():
                 h = json.load(open(hp))
                 assert np.array_equal(np.array(h["truth"], float), c["truth"]), hp
                 rows[llm + "_hycpr"] = np.array(h["expected"], float)
+        rows_mae = dict(rows)
+        if MAE_MEDIAN and col in LARGE_COLS:
+            for llm in LLMS:
+                if llm in rows_mae:
+                    d = json.load(open(f"probs/{llm}_{col}.json"))
+                    assert np.array_equal(np.array(d["truth"], float), c["truth"])
+                    rows_mae[llm] = median(d["probs"])
+                hp = f"probs/hybrid_mae/{llm}_hycpr_{col}.json"
+                if llm + "_hycpr" in rows_mae:
+                    h = json.load(open(hp))
+                    assert np.array_equal(np.array(h["truth"], float), c["truth"]), hp
+                    rows_mae[llm + "_hycpr"] = np.array(h["expected"], float)
         err = {r: p - c["truth"] for r, p in rows.items()}
+        err_mae = {r: p - c["truth"] for r, p in rows_mae.items()}
         idx = np.random.default_rng(SEED).integers(0, len(c["truth"]), size=(B, len(c["truth"])))
-        boot = {r: mae_rmse(e[idx]) for r, e in err.items()}
+        boot = {r: (mae_rmse(err_mae[r][idx])[0], mae_rmse(e[idx])[1]) for r, e in err.items()}
         for r, e in err.items():
-            cells[(r, col)] = mae_rmse(e)
+            cells[(r, col)] = (mae_rmse(err_mae[r])[0], mae_rmse(e)[1])
         for k, metric in enumerate(["mae", "rmse"]):
             vals = {r: cells[(r, col)][k] for r in rows}
             static = [v[k] for (l, cc), v in STATIC.items() if cc == col]
